@@ -17,7 +17,7 @@ import { UserProfile, Store, Category, Product } from './models/app.models';
 })
 export class App implements OnInit {
   isLoggedIn = false;
-  authView: 'login' | 'register' | 'activate' | 'forgot' = 'login';
+  authView: 'login' | 'register' | 'activate' | 'forgot' | 'reset' = 'login';
 
   // Navigation: Dashboard vs Inside Store
   currentTab: 'dashboard' | 'stores' | 'products' | 'map' | 'categories' | 'devices' | 'profile' = 'dashboard';
@@ -87,6 +87,9 @@ export class App implements OnInit {
   forgotEmail = '';
   forgotCode = '';
   forgotNewPassword = '';
+  forgotConfirmPassword = '';
+  isSendingResetCode = false;
+  isResettingPassword = false;
 
   // Get dynamic merchant display name
   get merchantDisplayName(): string {
@@ -378,14 +381,32 @@ export class App implements OnInit {
       fullName: this.regFullName.trim()
     }).subscribe({
       next: (res) => {
-        this.showAlert(res.message || 'تم إنشاء الحساب بنجاح! تم إرسال كود التفعيل المكون من 6 أرقام إلى بريدك الإلكتروني.', 'success');
+        const emailFailed = /could not be sent/i.test(res.message || '');
+        this.showAlert(
+          emailFailed
+            ? 'تم إنشاء الحساب، لكن تعذر إرسال كود التفعيل. يرجى إعادة المحاولة من صفحة التفعيل.'
+            : (res.message || 'تم إنشاء الحساب بنجاح! تم إرسال كود التفعيل المكون من 6 أرقام إلى بريدك الإلكتروني.'),
+          emailFailed ? 'danger' : 'success'
+        );
         this.actEmail = this.regEmail.trim();
         this.actCode = '';
         this.authView = 'activate';
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.showAlert(err.error?.message || 'تعذر إنشاء الحساب. تأكد من استيفاء شروط كلمة المرور.', 'danger');
+        const apiMessage = err.error?.message || '';
+        const mailFailed = err.status === 500 || /could not be sent|activation email/i.test(apiMessage);
+        this.showAlert(
+          mailFailed
+            ? 'تم إنشاء الحساب، لكن فشل إرسال كود التفعيل عبر البريد الإلكتروني حالياً.'
+            : (apiMessage || 'تعذر إنشاء الحساب. تأكد من استيفاء شروط كلمة المرور.'),
+          'danger'
+        );
+        if (mailFailed && this.regEmail.trim()) {
+          this.actEmail = this.regEmail.trim();
+          this.actCode = '';
+          this.authView = 'activate';
+        }
         this.cdr.detectChanges();
       }
     });
@@ -421,39 +442,79 @@ export class App implements OnInit {
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.showAlert(err.error?.message || 'تعذر إرسال كود التفعيل.', 'danger');
+        const apiMessage = err.error?.message || '';
+        const mailFailed = err.status === 500 || /could not be sent|activation email/i.test(apiMessage);
+        this.showAlert(
+          mailFailed
+            ? 'تعذر إرسال كود التفعيل عبر البريد الإلكتروني حالياً.'
+            : (apiMessage || 'تعذر إرسال كود التفعيل.'),
+          'danger'
+        );
         this.cdr.detectChanges();
       }
     });
   }
 
   handleSendReset() {
-    if (!this.forgotEmail) {
+    const email = this.forgotEmail.trim();
+    if (!email) {
       this.showAlert('اكتب البريد الإلكتروني.', 'danger');
       return;
     }
-    this.authService.sendResetCode(this.forgotEmail).subscribe({
-      next: () => this.showAlert('تم إرسال كود استرجاع كلمة المرور إلى بريدك.', 'info'),
-      error: (err) => this.showAlert(err.error?.message || 'تعذر إرسال الكود.', 'danger')
+    this.isSendingResetCode = true;
+    this.authService.sendResetCode(email).subscribe({
+      next: () => {
+        this.isSendingResetCode = false;
+        this.forgotEmail = email;
+        this.forgotCode = '';
+        this.forgotNewPassword = '';
+        this.forgotConfirmPassword = '';
+        this.authView = 'reset';
+        this.showAlert('تم إرسال كود استرجاع كلمة المرور إلى بريدك.', 'success');
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.isSendingResetCode = false;
+        this.showAlert(err.error?.message || 'تعذر إرسال الكود.', 'danger');
+        this.cdr.detectChanges();
+      }
     });
   }
 
   handleVerifyReset() {
-    if (!this.forgotEmail || !this.forgotCode || !this.forgotNewPassword) {
+    if (!this.forgotEmail || !this.forgotCode.trim() || !this.forgotNewPassword || !this.forgotConfirmPassword) {
       this.showAlert('يرجى ملء جميع الحقول.', 'danger');
       return;
     }
+    if (this.forgotNewPassword.length < 8) {
+      this.showAlert('يجب أن تتكون كلمة المرور الجديدة من 8 خانات على الأقل.', 'danger');
+      return;
+    }
+    if (this.forgotNewPassword !== this.forgotConfirmPassword) {
+      this.showAlert('كلمة المرور الجديدة وتأكيدها غير متطابقين.', 'danger');
+      return;
+    }
+    this.isResettingPassword = true;
     this.authService.verifyResetCode({
       email: this.forgotEmail,
-      code: this.forgotCode,
+      code: this.forgotCode.trim(),
       newPassword: this.forgotNewPassword
     }).subscribe({
       next: () => {
+        this.isResettingPassword = false;
         this.showAlert('تم تحديث كلمة المرور بنجاح! سجل الدخول بكلمتك الجديدة.', 'success');
         this.loginEmail = this.forgotEmail;
+        this.forgotCode = '';
+        this.forgotNewPassword = '';
+        this.forgotConfirmPassword = '';
         this.authView = 'login';
+        this.cdr.detectChanges();
       },
-      error: (err) => this.showAlert(err.error?.message || 'الكود غير صحيح.', 'danger')
+      error: (err) => {
+        this.isResettingPassword = false;
+        this.showAlert(err.error?.message || 'الكود غير صحيح.', 'danger');
+        this.cdr.detectChanges();
+      }
     });
   }
 

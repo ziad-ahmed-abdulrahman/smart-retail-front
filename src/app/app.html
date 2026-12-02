@@ -75,28 +75,48 @@
       </div>
     </div>
 
-    <!-- 4. FORGOT PASSWORD -->
+    <!-- 4. FORGOT PASSWORD - STEP 1: EMAIL -->
     <div *ngIf="authView === 'forgot'">
       <h2 class="auth-title">استرجاع كلمة المرور</h2>
-      <p class="auth-subtitle">أدخل بريدك الإلكتروني لاستلام رمز استعادة كلمة المرور.</p>
+      <p class="auth-subtitle">أدخل بريدك الإلكتروني وسنرسل لك رمز التحقق.</p>
       <div class="form-group">
         <label>البريد الإلكتروني</label>
-        <div class="input-with-action">
-          <input type="email" [(ngModel)]="forgotEmail" placeholder="name@example.com" class="form-control" />
-          <button class="btn btn-secondary" (click)="handleSendReset()">إرسال الرمز</button>
-        </div>
+        <input type="email" [(ngModel)]="forgotEmail" placeholder="name@example.com" class="form-control"
+          (keyup.enter)="handleSendReset()" />
       </div>
+      <button class="btn btn-primary btn-block btn-lg" (click)="handleSendReset()" [disabled]="isSendingResetCode">
+        {{ isSendingResetCode ? 'جارٍ الإرسال...' : 'إرسال الرمز' }}
+      </button>
+      <div class="auth-sub-links" style="margin-top: 1rem;">
+        <button class="btn-link-clean" (click)="authView = 'login'">الرجوع لتسجيل الدخول</button>
+      </div>
+    </div>
+
+    <!-- 5. FORGOT PASSWORD - STEP 2: CODE + NEW PASSWORD -->
+    <div *ngIf="authView === 'reset'">
+      <h2 class="auth-title">تعيين كلمة مرور جديدة</h2>
+      <p class="auth-subtitle">أدخل الرمز المكوّن من 6 أرقام الذي أُرسل إلى: <strong>{{ forgotEmail }}</strong></p>
       <div class="form-group">
         <label>رمز التحقق</label>
-        <input type="text" [(ngModel)]="forgotCode" placeholder="الرمز المكون من 6 أرقام" class="form-control" />
+        <input type="text" [(ngModel)]="forgotCode" placeholder="123456" class="form-control" maxlength="6"
+          style="text-align: center; letter-spacing: 4px; font-size: 1.25rem; font-weight: 600;" />
       </div>
       <div class="form-group">
         <label>كلمة المرور الجديدة</label>
-        <input type="password" [(ngModel)]="forgotNewPassword" placeholder="••••••••" class="form-control" />
+        <input type="password" [(ngModel)]="forgotNewPassword" placeholder="8 خانات على الأقل" class="form-control" />
       </div>
-      <button class="btn btn-primary btn-block btn-lg" (click)="handleVerifyReset()">تحديث كلمة المرور</button>
-      <div class="auth-sub-links">
-        <button class="btn-link-clean" (click)="authView = 'login'">الرجوع لتسجيل الدخول</button>
+      <div class="form-group">
+        <label>تأكيد كلمة المرور</label>
+        <input type="password" [(ngModel)]="forgotConfirmPassword" placeholder="••••••••" class="form-control"
+          (keyup.enter)="handleVerifyReset()" />
+      </div>
+      <button class="btn btn-primary btn-block btn-lg" (click)="handleVerifyReset()" [disabled]="isResettingPassword">
+        {{ isResettingPassword ? 'جارٍ الحفظ...' : 'تحديث كلمة المرور' }}
+      </button>
+      <div class="auth-sub-links" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem;">
+        <button class="btn-link-clean" (click)="handleSendReset()" [disabled]="isSendingResetCode">لم يصلك الرمز؟ إعادة الإرسال</button>
+        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="authView = 'forgot'">تغيير البريد الإلكتروني</button>
+        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="authView = 'login'">الرجوع لتسجيل الدخول</button>
       </div>
     </div>
   </div>
