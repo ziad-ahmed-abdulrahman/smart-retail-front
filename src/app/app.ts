@@ -1,6 +1,7 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { skip } from 'rxjs';
 import { AuthService } from './services/auth.service';
 import { StoreService } from './services/store.service';
 import { CategoryService } from './services/category.service';
@@ -241,8 +242,8 @@ export class App implements OnInit {
     // 1. Sync URL hash with browser navigation (Back / Forward buttons)
     this.initHistoryRouting();
 
-    // 2. Listen to auth state changes (e.g. 24h credential expiration or 401 logout)
-    this.authService.authState$.subscribe(isAuth => {
+    // 2. Listen to subsequent auth state changes (e.g. token expiration, 401 logout, or login)
+    this.authService.authState$.pipe(skip(1)).subscribe(isAuth => {
       this.isLoggedIn = isAuth;
       if (!isAuth) {
         this.profile = null;
@@ -252,8 +253,8 @@ export class App implements OnInit {
         this.products = [];
         this.currentTab = 'dashboard';
         this.authView = 'login';
-        this.cdr.detectChanges();
       }
+      this.cdr.detectChanges();
     });
 
     if (this.authService.hasValidCredentials()) {
@@ -268,6 +269,7 @@ export class App implements OnInit {
               this.isLoggedIn = true;
               this.loadProfile();
               this.loadStores();
+              this.cdr.detectChanges();
             } else {
               this.authService.logout(false);
             }
@@ -275,7 +277,7 @@ export class App implements OnInit {
           error: () => this.authService.logout(false)
         });
       }
-    } else {
+    } else if (localStorage.getItem('sr_owner_token') || localStorage.getItem('sr_owner_refresh')) {
       this.authService.logout(false);
     }
   }
