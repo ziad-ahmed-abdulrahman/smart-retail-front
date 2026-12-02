@@ -1,7 +1,26 @@
-<!-- Notification Toast -->
-<div *ngIf="alertMessage" class="alert-toast" [ngClass]="alertType">
-  <span>{{ alertMessage }}</span>
-</div>
+<!-- Reusable Inline Context Alert -->
+<ng-template #inlineAlert>
+  <div *ngIf="alertMessage" class="inline-alert" [ngClass]="alertType" role="alert">
+    <div class="inline-alert-content">
+      <svg *ngIf="alertType === 'success'" class="inline-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+      </svg>
+      <svg *ngIf="alertType === 'danger'" class="inline-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+      <svg *ngIf="alertType === 'info'" class="inline-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="16" x2="12" y2="12"></line>
+        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+      </svg>
+      <span>{{ alertMessage }}</span>
+    </div>
+    <button type="button" class="inline-alert-close" (click)="dismissAlert()" aria-label="إغلاق">&times;</button>
+  </div>
+</ng-template>
 
 <!-- ================= GUEST / AUTHENTICATION ================= -->
 <div *ngIf="!isLoggedIn" class="auth-screen">
@@ -20,6 +39,8 @@
       </div>
     </div>
 
+    <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
+
     <!-- 1. LOGIN -->
     <div *ngIf="authView === 'login'">
       <h2 class="auth-title">تسجيل الدخول</h2>
@@ -34,9 +55,9 @@
       <button class="btn btn-primary btn-block btn-lg" (click)="handleLogin()">تسجيل الدخول</button>
 
       <div class="auth-divider"><span>أو</span></div>
-      <button class="btn btn-secondary btn-block" (click)="authView = 'register'">إنشاء حساب تاجر جديد</button>
+      <button class="btn btn-secondary btn-block" (click)="switchAuthView('register')">إنشاء حساب تاجر جديد</button>
       <div class="auth-sub-links" style="margin-top: 1rem;">
-        <button class="btn-link-clean" (click)="authView = 'forgot'">نسيت كلمة المرور؟</button>
+        <button class="btn-link-clean" (click)="switchAuthView('forgot')">نسيت كلمة المرور؟</button>
       </div>
     </div>
 
@@ -57,7 +78,7 @@
       </div>
       <button class="btn btn-primary btn-block btn-lg" (click)="handleRegister()">إنشاء الحساب</button>
       <div class="auth-divider"><span>لديك حساب بالفعل؟</span></div>
-      <button class="btn btn-secondary btn-block" (click)="authView = 'login'">العودة لتسجيل الدخول</button>
+      <button class="btn btn-secondary btn-block" (click)="switchAuthView('login')">العودة لتسجيل الدخول</button>
     </div>
 
     <!-- 3. ACTIVATE -->
@@ -71,7 +92,7 @@
       <button class="btn btn-primary btn-block btn-lg" (click)="handleVerifyActivation()">تأكيد وتفعيل الحساب</button>
       <div class="auth-sub-links" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem;">
         <button class="btn-link-clean" (click)="handleResendActivationCode()">لم يصلك الرمز؟ إعادة إرسال كود جديد</button>
-        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="authView = 'login'">الرجوع لتسجيل الدخول</button>
+        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="switchAuthView('login')">الرجوع لتسجيل الدخول</button>
       </div>
     </div>
 
@@ -88,7 +109,7 @@
         {{ isSendingResetCode ? 'جارٍ الإرسال...' : 'إرسال الرمز' }}
       </button>
       <div class="auth-sub-links" style="margin-top: 1rem;">
-        <button class="btn-link-clean" (click)="authView = 'login'">الرجوع لتسجيل الدخول</button>
+        <button class="btn-link-clean" (click)="switchAuthView('login')">الرجوع لتسجيل الدخول</button>
       </div>
     </div>
 
@@ -115,8 +136,8 @@
       </button>
       <div class="auth-sub-links" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.6rem;">
         <button class="btn-link-clean" (click)="handleSendReset()" [disabled]="isSendingResetCode">لم يصلك الرمز؟ إعادة الإرسال</button>
-        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="authView = 'forgot'">تغيير البريد الإلكتروني</button>
-        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="authView = 'login'">الرجوع لتسجيل الدخول</button>
+        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="switchAuthView('forgot')">تغيير البريد الإلكتروني</button>
+        <button class="btn-link-clean" style="color: var(--ink-soft);" (click)="switchAuthView('login')">الرجوع لتسجيل الدخول</button>
       </div>
     </div>
   </div>
@@ -236,6 +257,7 @@
 
   <!-- MAIN BODY -->
   <main class="page-container">
+    <ng-container *ngIf="!hasOpenModal()"><ng-container *ngTemplateOutlet="inlineAlert"></ng-container></ng-container>
 
     <!-- ================= VIEW 1: DASHBOARD ================= -->
     <section *ngIf="currentTab === 'dashboard'" class="tab-view">
@@ -1266,6 +1288,7 @@
       <button class="btn-close" (click)="showStoreModal = false">&times;</button>
     </div>
     <div class="modal-body">
+      <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
       <div class="form-group">
         <label>اسم المتجر / الفرع *</label>
         <input type="text" [(ngModel)]="storeFormData.name" placeholder="اسم المتجر أو الفرع"
@@ -1309,6 +1332,7 @@
       <button class="btn-close" (click)="showCategoryModal = false">&times;</button>
     </div>
     <div class="modal-body">
+      <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
       <div class="form-group">
         <label>اسم القسم *</label>
         <input type="text" [(ngModel)]="categoryFormData.name" placeholder="مثال: الألبان، اللحوم، المخبوزات..."
@@ -1360,6 +1384,7 @@
       <button class="btn-close" (click)="showProductModal = false">&times;</button>
     </div>
     <div class="modal-body">
+      <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
       <div class="form-group">
         <label>اسم المنتج *</label>
         <input type="text" [(ngModel)]="productFormData.name" placeholder="مثال: حليب كامل الدسم 1 لتر"
@@ -1408,6 +1433,7 @@
       <button class="btn-close" (click)="showDeleteCatModal = false">&times;</button>
     </div>
     <div class="modal-body">
+      <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
       <div class="choice-card danger-card" style="cursor: default;">
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           <strong style="color: var(--danger); font-size: 1rem;">تحذير: سيتم مسح جميع المنتجات داخل هذا القسم</strong>
@@ -1442,6 +1468,7 @@
     </div>
 
     <div class="modal-body">
+      <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
       <div *ngIf="isLoadingModalProducts" class="modal-loading-box">
         <div class="luxury-spinner"></div>
         <p>جاري تحميل منتجات القسم...</p>
@@ -1501,6 +1528,7 @@
       <button class="btn-close" (click)="showDeviceModal = false">&times;</button>
     </div>
     <div class="modal-body">
+      <ng-container *ngTemplateOutlet="inlineAlert"></ng-container>
       <div class="form-group">
         <label>نوع الجهاز الذكي</label>
         <select [(ngModel)]="deviceFormData.type" class="form-control">

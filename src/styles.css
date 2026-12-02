@@ -57,48 +57,77 @@ button, input, select, textarea {
   color: inherit;
 }
 
-/* Toast Notifications - Quiet Luxury */
-.alert-toast {
-  position: fixed;
-  top: 1.5rem;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.75rem 1.6rem;
-  border-radius: var(--radius-pill);
-  font-size: 0.9rem;
-  font-weight: 500;
-  z-index: 10000;
-  box-shadow: var(--shadow-modal);
-  max-width: 90%;
+/* Inline Context Alerts - Quiet Luxury */
+.inline-alert {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.55;
+  margin-bottom: 1.25rem;
+  border: 1px solid transparent;
+  border-right-width: 4px;
+  animation: inlineAlertFade 180ms ease-out;
+}
+
+@keyframes inlineAlertFade {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.inline-alert-content {
+  display: flex;
+  align-items: flex-start;
   gap: 0.6rem;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  animation: toastFadeIn 220ms ease-out;
+  flex: 1;
 }
 
-@keyframes toastFadeIn {
-  from { opacity: 0; transform: translate(-50%, -10px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+.inline-alert-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
-.alert-toast.success {
+.inline-alert-close {
+  background: transparent;
+  border: none;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.65;
+  padding: 0 0.25rem;
+  color: inherit;
+  transition: opacity var(--transition-fast);
+}
+
+.inline-alert-close:hover {
+  opacity: 1;
+}
+
+.inline-alert.success {
   background-color: var(--success-soft);
   color: var(--success);
-  border: 1px solid rgba(95, 127, 103, 0.25);
+  border-color: rgba(95, 127, 103, 0.25);
+  border-right-color: var(--success);
 }
 
-.alert-toast.danger {
+.inline-alert.danger {
   background-color: var(--danger-soft);
   color: var(--danger);
-  border: 1px solid rgba(166, 90, 82, 0.25);
+  border-color: rgba(166, 90, 82, 0.25);
+  border-right-color: var(--danger);
 }
 
-.alert-toast.info {
+.inline-alert.info {
   background-color: var(--accent-soft);
   color: var(--accent-dark);
-  border: 1px solid rgba(176, 141, 87, 0.3);
+  border-color: rgba(176, 141, 87, 0.3);
+  border-right-color: var(--accent-dark);
 }
 
 /* Base Form Inputs */

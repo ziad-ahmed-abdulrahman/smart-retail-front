@@ -75,6 +75,7 @@ export class App implements OnInit {
   // Alerts
   alertMessage = '';
   alertType: 'success' | 'danger' | 'info' = 'info';
+  private alertTimeoutId: any = null;
 
   // Auth Forms
   loginEmail = '';
@@ -300,12 +301,41 @@ export class App implements OnInit {
 
   setTab(tab: 'dashboard' | 'stores' | 'products' | 'map' | 'categories' | 'devices' | 'profile') {
     this.currentTab = tab;
+    this.dismissAlert();
     if (tab === 'devices') {
       this.loadDevices();
     }
     // Push state so back button works without page reload
     window.history.pushState(null, '', `#${tab}`);
     this.cdr.detectChanges();
+  }
+
+  switchAuthView(view: 'login' | 'register' | 'activate' | 'forgot' | 'reset') {
+    this.dismissAlert();
+    this.authView = view;
+    this.cdr.detectChanges();
+  }
+
+  hasOpenModal(): boolean {
+    return (
+      this.showStoreModal ||
+      this.showCategoryModal ||
+      this.showProductModal ||
+      this.showDeleteCatModal ||
+      this.showCategoryProductsModal ||
+      this.showDeviceModal
+    );
+  }
+
+  dismissAlert() {
+    if (this.alertTimeoutId) {
+      clearTimeout(this.alertTimeoutId);
+      this.alertTimeoutId = null;
+    }
+    if (this.alertMessage) {
+      this.alertMessage = '';
+      this.cdr.detectChanges();
+    }
   }
 
   toArabicDigits(val: number | string | undefined | null): string {
@@ -327,13 +357,17 @@ export class App implements OnInit {
   }
 
   showAlert(msg: string, type: 'success' | 'danger' | 'info' = 'info') {
+    if (this.alertTimeoutId) {
+      clearTimeout(this.alertTimeoutId);
+    }
     this.alertMessage = msg;
     this.alertType = type;
     this.cdr.detectChanges();
-    setTimeout(() => {
+    this.alertTimeoutId = setTimeout(() => {
       this.alertMessage = '';
+      this.alertTimeoutId = null;
       this.cdr.detectChanges();
-    }, 4500);
+    }, 6000);
   }
 
   private localizeMessageText(rawText: string, fallback: string): string {
