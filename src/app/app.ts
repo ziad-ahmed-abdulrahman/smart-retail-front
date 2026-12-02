@@ -534,15 +534,10 @@ export class App implements OnInit {
         const mailFailed = err.status === 500 || /could not be sent|activation email/i.test(apiMessage);
         this.showAlert(
           mailFailed
-            ? 'تم إنشاء الحساب، لكن فشل إرسال كود التفعيل عبر البريد الإلكتروني حالياً.'
+            ? 'تعذر إرسال كود التفعيل عبر البريد الإلكتروني حالياً، يرجى المحاولة مرة أخرى.'
             : this.formatApiError(err, 'تعذر إنشاء الحساب. تأكد من استيفاء شروط كلمة المرور.'),
           'danger'
         );
-        if (mailFailed && this.regEmail.trim()) {
-          this.actEmail = this.regEmail.trim();
-          this.actCode = '';
-          this.authView = 'activate';
-        }
         this.cdr.detectChanges();
       }
     });
