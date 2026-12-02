@@ -333,7 +333,106 @@ export class App implements OnInit {
     setTimeout(() => {
       this.alertMessage = '';
       this.cdr.detectChanges();
-    }, 4000);
+    }, 4500);
+  }
+
+  private localizeMessageText(rawText: string, fallback: string): string {
+    const text = (rawText || '').trim();
+    if (!text) return fallback;
+
+    const lower = text.toLowerCase();
+
+    if (/user already exists|email is already|already taken|duplicateemail|duplicateusername/.test(lower)) {
+      return 'هذا البريد الإلكتروني مسجّل بالفعل. يمكنك تسجيل الدخول أو استعادة كلمة المرور.';
+    }
+    if (/email or password is incorrect|invalid login|wrong password/.test(lower)) {
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    }
+    if (/no account found|user not found/.test(lower)) {
+      return 'لا يوجد حساب مسجّل بهذا البريد الإلكتروني.';
+    }
+    if (/account already activated/.test(lower)) {
+      return 'هذا الحساب مفعّل بالفعل، يمكنك تسجيل الدخول مباشرة.';
+    }
+    if (/you must activate|account is not active|activate it first/.test(lower)) {
+      return 'يجب تفعيل الحساب أولاً عبر إدخال رمز التحقق المرسل لبريدك.';
+    }
+    if (/deactivated/.test(lower)) {
+      const daysMatch = text.match(/(\d+)\s*-?\s*day/i);
+      const daysText = daysMatch ? `${daysMatch[1]} يوماً` : 'فترة السماح المحددة';
+      if (/account deactivated successfully/i.test(lower)) {
+        return `تم تعطيل الحساب بنجاح. لديك مهلة ${daysText} لاستعادته قبل حذفه نهائياً.`;
+      }
+      return `هذا الحساب معطّل حالياً. لديك مهلة ${daysText} لاستعادته عبر تفعيل رمز تحقق جديد.`;
+    }
+    if (/invalid code/.test(lower)) {
+      return 'رمز التحقق غير صحيح، يرجى التأكد من الرمز والمحاولة مرة أخرى.';
+    }
+    if (/invalid operation for this code/.test(lower)) {
+      return 'رمز التحقق غير صالح لهذه العملية، يرجى طلب رمز جديد.';
+    }
+    if (/code expired/.test(lower)) {
+      return 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.';
+    }
+    if (/incorrect password/.test(lower)) {
+      return 'كلمة المرور الحالية غير صحيحة.';
+    }
+    if (/non alphanumeric|uppercase|lowercase|digit|too short|at least \d+ characters|password.*require/.test(lower)) {
+      return 'كلمة المرور غير مستوفية للشروط: يجب ألا تقل عن 8 خانات وتتضمن حرفاً كبيراً وحرفاً صغيراً ورقماً ورمزاً خاصاً (مثل @ أو #).';
+    }
+    if (/not a valid e-mail/.test(lower)) {
+      return 'يرجى إدخال بريد إلكتروني صحيح.';
+    }
+    if (/could not be sent|activation email|smtp|unauthorized ip/.test(lower)) {
+      return 'تعذر إرسال البريد الإلكتروني من الخادم حالياً، يرجى المحاولة لاحقاً.';
+    }
+    if (/session has expired|refresh token/.test(lower)) {
+      return 'انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى.';
+    }
+    if (/too many requests/.test(lower)) {
+      return 'تم إرسال طلبات كثيرة متتالية، يرجى الانتظار قليلاً والمحاولة مرة أخرى.';
+    }
+    if (/account created successfully/.test(lower)) {
+      return 'تم إنشاء الحساب بنجاح! تم إرسال كود التفعيل المكون من 6 أرقام إلى بريدك الإلكتروني.';
+    }
+    if (/activation code sent/.test(lower)) {
+      return 'تم إرسال رمز تفعيل جديد إلى بريدك الإلكتروني.';
+    }
+    if (/[\u0600-\u06FF]/.test(text) && !/failed:/i.test(text)) {
+      return text;
+    }
+    if (/[\u0600-\u06FF]/.test(text)) {
+      return text.replace(/^[A-Za-z\s:]+/, '').trim() || fallback;
+    }
+
+    return fallback;
+  }
+
+  private formatApiError(err: any, fallback: string): string {
+    if (err?.status === 0) {
+      return 'تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى.';
+    }
+    if (err?.status === 429) {
+      return 'تم إرسال طلبات كثيرة متتالية، يرجى الانتظار قليلاً والمحاولة مرة أخرى.';
+    }
+
+    const parts: string[] = [];
+    if (typeof err?.error?.message === 'string') {
+      parts.push(err.error.message);
+    } else if (typeof err?.error === 'string') {
+      parts.push(err.error);
+    }
+
+    const modelErrors = err?.error?.errors;
+    if (modelErrors && typeof modelErrors === 'object') {
+      for (const val of Object.values(modelErrors)) {
+        if (Array.isArray(val)) {
+          parts.push(...val.map(v => String(v)));
+        }
+      }
+    }
+
+    return this.localizeMessageText(parts.join(' '), fallback);
   }
 
   // --- Auth Handlers ---
@@ -352,17 +451,18 @@ export class App implements OnInit {
         }
       },
       error: (err) => {
-        const msg = err.error?.message || 'تعذر تسجيل الدخول. تحقق من بياناتك.';
-        if (msg.includes('deactivated') || msg.includes('activate') || msg.includes('تفعيل')) {
+        const rawMsg = err.error?.message || '';
+        const localized = this.formatApiError(err, 'تعذر تسجيل الدخول. تحقق من بياناتك.');
+        if (rawMsg.includes('deactivated') || rawMsg.includes('activate') || rawMsg.includes('تفعيل')) {
           this.actEmail = this.loginEmail.trim();
           this.actCode = '';
           this.authView = 'activate';
           this.authService.sendActivation(this.actEmail).subscribe({
             next: () => this.showAlert('الحساب معطّل أو غير مفعّل. تم إرسال رمز التفعيل/الاستعادة إلى بريدك الإلكتروني.', 'info'),
-            error: () => this.showAlert(msg, 'info')
+            error: () => this.showAlert(localized, 'info')
           });
         } else {
-          this.showAlert(msg, 'danger');
+          this.showAlert(localized, 'danger');
         }
       }
     });
@@ -387,7 +487,7 @@ export class App implements OnInit {
         this.showAlert(
           emailFailed
             ? 'تم إنشاء الحساب، لكن تعذر إرسال كود التفعيل. يرجى إعادة المحاولة من صفحة التفعيل.'
-            : (res.message || 'تم إنشاء الحساب بنجاح! تم إرسال كود التفعيل المكون من 6 أرقام إلى بريدك الإلكتروني.'),
+            : this.localizeMessageText(res.message || '', 'تم إنشاء الحساب بنجاح! تم إرسال كود التفعيل المكون من 6 أرقام إلى بريدك الإلكتروني.'),
           emailFailed ? 'danger' : 'success'
         );
         this.actEmail = this.regEmail.trim();
@@ -401,7 +501,7 @@ export class App implements OnInit {
         this.showAlert(
           mailFailed
             ? 'تم إنشاء الحساب، لكن فشل إرسال كود التفعيل عبر البريد الإلكتروني حالياً.'
-            : (apiMessage || 'تعذر إنشاء الحساب. تأكد من استيفاء شروط كلمة المرور.'),
+            : this.formatApiError(err, 'تعذر إنشاء الحساب. تأكد من استيفاء شروط كلمة المرور.'),
           'danger'
         );
         if (mailFailed && this.regEmail.trim()) {
@@ -427,7 +527,7 @@ export class App implements OnInit {
         this.cdr.detectChanges();
       },
       error: (err) => {
-        this.showAlert(err.error?.message || 'كود التفعيل غير صحيح أو انتهى.', 'danger');
+        this.showAlert(this.formatApiError(err, 'كود التفعيل غير صحيح أو انتهت صلاحيته.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -440,18 +540,11 @@ export class App implements OnInit {
     }
     this.authService.sendActivation(this.actEmail).subscribe({
       next: (res) => {
-        this.showAlert(res.message || 'تم إرسال كود تفعيل جديد إلى بريدك الإلكتروني.', 'success');
+        this.showAlert(this.localizeMessageText(res.message || '', 'تم إرسال كود تفعيل جديد إلى بريدك الإلكتروني.'), 'success');
         this.cdr.detectChanges();
       },
       error: (err) => {
-        const apiMessage = err.error?.message || '';
-        const mailFailed = err.status === 500 || /could not be sent|activation email/i.test(apiMessage);
-        this.showAlert(
-          mailFailed
-            ? 'تعذر إرسال كود التفعيل عبر البريد الإلكتروني حالياً.'
-            : (apiMessage || 'تعذر إرسال كود التفعيل.'),
-          'danger'
-        );
+        this.showAlert(this.formatApiError(err, 'تعذر إرسال كود التفعيل حالياً.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -477,7 +570,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isSendingResetCode = false;
-        this.showAlert(err.error?.message || 'تعذر إرسال الكود.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر إرسال كود استرجاع كلمة المرور.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -514,7 +607,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isResettingPassword = false;
-        this.showAlert(err.error?.message || 'الكود غير صحيح.', 'danger');
+        this.showAlert(this.formatApiError(err, 'رمز التحقق غير صحيح أو كلمة المرور غير مستوفية للشروط.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -641,12 +734,15 @@ export class App implements OnInit {
         this.confirmDeactivateAccount = false;
         this.profileSubView = 'overview';
         this.authService.logout(false);
-        this.showAlert(res.message || 'تم تعطيل الحساب بنجاح. يمكنك استعادته قبل انتهاء مهلة الحذف النهائي.', 'info');
+        this.showAlert(
+          this.localizeMessageText(res.message || '', 'تم تعطيل الحساب بنجاح. يمكنك استعادته قبل انتهاء مهلة الحذف النهائي.'),
+          'info'
+        );
         this.cdr.detectChanges();
       },
       error: (err) => {
         this.isDeactivatingAccount = false;
-        this.showAlert(err.error?.message || 'تعذر تعطيل الحساب حالياً.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر تعطيل الحساب حالياً.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -668,7 +764,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isSendingChangePasswordCode = false;
-        this.showAlert(err.error?.message || 'تعذر إرسال رمز التحقق. يرجى المحاولة مرة أخرى.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر إرسال رمز التحقق. يرجى المحاولة مرة أخرى.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -713,7 +809,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isVerifyingChangePassword = false;
-        this.showAlert(err.error?.message || 'تعذر تغيير كلمة المرور. تأكد من صحة رمز التحقق وكلمة المرور الحالية.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر تغيير كلمة المرور. تأكد من صحة رمز التحقق وكلمة المرور الحالية.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -735,7 +831,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isSendingProfileResetCode = false;
-        this.showAlert(err.error?.message || 'تعذر إرسال رمز الاستعادة.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر إرسال رمز الاستعادة.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -778,7 +874,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isVerifyingProfileReset = false;
-        this.showAlert(err.error?.message || 'تعذر استعادة كلمة المرور. تأكد من صحة رمز التحقق.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر استعادة كلمة المرور. تأكد من صحة رمز التحقق.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -803,7 +899,7 @@ export class App implements OnInit {
         this.profileSubView = 'overview';
         this.loadProfile();
       },
-      error: (err) => this.showAlert(err.error?.message || 'تعذر حفظ البيانات.', 'danger')
+      error: (err) => this.showAlert(this.formatApiError(err, 'تعذر حفظ البيانات.'), 'danger')
     });
   }
 
@@ -835,7 +931,7 @@ export class App implements OnInit {
       },
       error: (err) => {
         this.isChangingPassword = false;
-        this.showAlert(err.error?.message || 'تعذر تغيير كلمة المرور. تأكد من كلمة المرور الحالية واستيفاء الشروط.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر تغيير كلمة المرور. تأكد من كلمة المرور الحالية واستيفاء الشروط.'), 'danger');
         this.cdr.detectChanges();
       }
     });
@@ -920,7 +1016,7 @@ export class App implements OnInit {
           this.showStoreModal = false;
           this.loadStores(res.data?.id);
         },
-        error: (err) => this.showAlert(err.error?.message || 'تعذر إضافة الفرع.', 'danger')
+        error: (err) => this.showAlert(this.formatApiError(err, 'تعذر إضافة الفرع.'), 'danger')
       });
     } else {
       this.storeService.updateStore(this.storeFormData.id, {
@@ -934,7 +1030,7 @@ export class App implements OnInit {
           this.showStoreModal = false;
           this.loadStores(this.storeFormData.id);
         },
-        error: (err) => this.showAlert(err.error?.message || 'تعذر تعديل الفرع.', 'danger')
+        error: (err) => this.showAlert(this.formatApiError(err, 'تعذر تعديل الفرع.'), 'danger')
       });
     }
   }
@@ -947,7 +1043,7 @@ export class App implements OnInit {
         this.showAlert('تم حذف الفرع بنجاح.', 'success');
         this.loadStores();
       },
-      error: (err) => this.showAlert(err.error?.message || 'تعذر حذف الفرع.', 'danger')
+      error: (err) => this.showAlert(this.formatApiError(err, 'تعذر حذف الفرع.'), 'danger')
     });
   }
 
@@ -1173,7 +1269,7 @@ export class App implements OnInit {
           this.loadCategories();
           this.loadStores(this.selectedStore?.id);
         },
-        error: (err) => this.showAlert(err.error?.message || 'تعذر إضافة القسم.', 'danger')
+        error: (err) => this.showAlert(this.formatApiError(err, 'تعذر إضافة القسم.'), 'danger')
       });
     } else {
       this.categoryService.updateCategory(this.categoryFormData.id, {
@@ -1192,7 +1288,7 @@ export class App implements OnInit {
           this.showCategoryModal = false;
           this.loadCategories();
         },
-        error: (err) => this.showAlert(err.error?.message || 'تعذر تعديل القسم.', 'danger')
+        error: (err) => this.showAlert(this.formatApiError(err, 'تعذر تعديل القسم.'), 'danger')
       });
     }
   }
@@ -1231,7 +1327,7 @@ export class App implements OnInit {
         this.loadProducts();
         this.loadStores(this.selectedStore?.id);
       },
-      error: (err) => this.showAlert(err.error?.message || 'تعذر حذف القسم.', 'danger')
+      error: (err) => this.showAlert(this.formatApiError(err, 'تعذر حذف القسم.'), 'danger')
     });
   }
 
@@ -1451,7 +1547,7 @@ export class App implements OnInit {
           this.loadStores(this.selectedStore?.id);
         },
         error: (err) => {
-          this.showAlert(err?.error?.message || 'تعذر تسجيل الجهاز.', 'danger');
+          this.showAlert(this.formatApiError(err, 'تعذر تسجيل الجهاز.'), 'danger');
         }
       });
     } else {
@@ -1466,7 +1562,7 @@ export class App implements OnInit {
           this.loadDevices();
         },
         error: (err) => {
-          this.showAlert(err?.error?.message || 'تعذر تعديل بيانات الجهاز.', 'danger');
+          this.showAlert(this.formatApiError(err, 'تعذر تعديل بيانات الجهاز.'), 'danger');
         }
       });
     }
@@ -1489,7 +1585,7 @@ export class App implements OnInit {
         this.loadStores(this.selectedStore?.id);
       },
       error: (err) => {
-        this.showAlert(err?.error?.message || 'تعذر إزالة الجهاز.', 'danger');
+        this.showAlert(this.formatApiError(err, 'تعذر إزالة الجهاز.'), 'danger');
       }
     });
   }
@@ -1689,7 +1785,7 @@ export class App implements OnInit {
           this.loadCategories();
           this.loadStores(this.selectedStore?.id);
         },
-        error: (err) => this.showAlert(err.error?.message || 'تعذر إضافة المنتج.', 'danger')
+        error: (err) => this.showAlert(this.formatApiError(err, 'تعذر إضافة المنتج.'), 'danger')
       });
     } else {
       this.productService.updateProduct(this.productFormData.id, {
@@ -1707,7 +1803,7 @@ export class App implements OnInit {
           this.loadProducts();
           this.loadCategories();
         },
-        error: (err) => this.showAlert(err.error?.message || 'تعذر تعديل المنتج.', 'danger')
+        error: (err) => this.showAlert(this.formatApiError(err, 'تعذر تعديل المنتج.'), 'danger')
       });
     }
   }
